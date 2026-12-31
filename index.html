@@ -17,38 +17,42 @@ button{border-color:var(--thread);cursor:pointer}
 .slow .bar{background:var(--slow)}
 .slow strong{color:var(--slow)}
 [hidden]{display:none}
+button,select,input[type=email],input[type=password]{min-height:44px}
+#people label{display:inline-block;padding:10px 12px 10px 0}
+@media(max-width:480px){button,select,input[type=email],input[type=password]{width:100%;box-sizing:border-box;margin-right:0}}
 </style>
 </head>
 <body>
 <main>
 <h1>LineBalance</h1>
+<button id="lang">বাংলা</button>
 <p id="mode"></p>
 <p id="msg" role="status"></p>
 
 <section id="login">
-  <h2>Log in</h2>
+  <h2 data-bn="লগ ইন">Log in</h2>
   <input id="email" type="email" placeholder="Email" aria-label="Email">
   <input id="password" type="password" placeholder="Password" aria-label="Password">
-  <button id="loginBtn">Log in</button>
+  <button id="loginBtn" data-bn="লগ ইন করুন">Log in</button>
   <p id="hint"></p>
 </section>
 
 <div id="app" hidden>
   <section><h2 id="lineName"></h2><div id="stations"></div></section>
   <section id="timer" hidden>
-    <h2>Record a timing</h2>
+    <h2 data-bn="সময় রেকর্ড করুন">Record a timing</h2>
     <select id="op" aria-label="Operation"></select>
     <select id="worker" aria-label="Operator"></select>
     <p id="clock" style="font-size:3rem;margin:8px 0;font-variant-numeric:tabular-nums">0.0 s</p>
-    <button id="watch">Start stopwatch</button>
+    <button id="watch" data-bn="স্টপওয়াচ শুরু করুন">Start stopwatch</button>
   </section>
   <section id="supervisor" hidden>
-    <h2>Who is present?</h2>
+    <h2 data-bn="কে কে উপস্থিত?">Who is present?</h2>
     <div id="people"></div>
-    <button id="planBtn">Suggest a plan</button>
+    <button id="planBtn" data-bn="পরিকল্পনা দেখান">Suggest a plan</button>
     <div id="plan"></div>
   </section>
-  <button id="logout">Log out</button>
+  <button id="logout" data-bn="লগ আউট">Log out</button>
 </div>
 </main>
 
@@ -67,6 +71,12 @@ const LINE_ID = 1;
    PATCH /api/plans/:id {status}                -> {ok:true}
    Errors: any non-2xx status with {message}
 */
+
+// ---------- Language ----------
+let bn = false;
+const L = (en, bangla) => bn ? bangla : en;
+const names = {"Collar":"কলার","Sleeve":"হাতা","Side seam":"পাশের সেলাই","Cuff":"কাফ","Hem":"হেম","Demo shirt line (made-up data)":"ডেমো শার্ট লাইন (কাল্পনিক তথ্য)"};
+const N = text => bn ? names[text] || text : text;
 
 // ---------- Simulated backend with made-up data ----------
 const db = {
@@ -87,7 +97,7 @@ function makePlan(){
     const free = can(r.operationId).filter(p => !used.has(p.id))
       .sort((a,b) => a.skills.length - b.skills.length)[0];
     if (free){ r.operatorIds.push(free.id); used.add(free.id); }
-    else warnings.push("No free skilled operator for " + db.operations[r.operationId-1].name);
+    else warnings.push(L("No free skilled operator for ", "এই কাজের জন্য কোনো দক্ষ অপারেটর খালি নেই: ") + N(db.operations[r.operationId-1].name));
   });
   // Spare operators help the slowest operation they know
   present.filter(p => !used.has(p.id)).forEach(p => {
@@ -104,7 +114,7 @@ function makePlan(){
 async function mock(method, path, body){
   if (path === "/api/login"){
     const role = {"supervisor@demo.test":"supervisor","timer@demo.test":"timer"}[body.email];
-    if (!role || body.password !== "demo123") throw new Error("Wrong email or password.");
+    if (!role || body.password !== "demo123") throw new Error(L("Wrong email or password.", "ইমেইল বা পাসওয়ার্ড ভুল।"));
     return {token:"demo", role};
   }
   if (path === "/api/timings"){
@@ -146,16 +156,16 @@ const run = fn => async () => {
 
 async function load(){
   line = await api("GET", "/api/lines/" + LINE_ID);
-  $("lineName").textContent = line.name;
+  $("lineName").textContent = N(line.name);
   const max = Math.max(...line.operations.map(o => o.seconds));
   $("stations").replaceChildren(...line.operations.map(o => {
     const d = el("div", "", "station" + (o.seconds === max ? " slow" : ""));
     const bar = el("div", "", "bar");
     bar.style.width = (o.seconds / max * 100) + "%";
-    d.append(el("strong", o.name + ": " + o.seconds + " s" + (o.seconds === max ? " (slowest task)" : "")), bar);
+    d.append(el("strong", N(o.name) + ": " + o.seconds + L(" s", " সেকেন্ড") + (o.seconds === max ? L(" (slowest task)", " (সবচেয়ে ধীর কাজ)") : "")), bar);
     return d;
   }));
-  $("op").replaceChildren(...line.operations.map(o => new Option(o.name, o.id)));
+  $("op").replaceChildren(...line.operations.map(o => new Option(N(o.name), o.id)));
   $("worker").replaceChildren(...line.operators.map(p => new Option(p.code, p.id)));
   $("people").replaceChildren(...line.operators.map(p => {
     const label = el("label"), box = el("input");
@@ -179,15 +189,15 @@ $("watch").onclick = run(async () => {
     started = Date.now();
     $("clock").textContent = "0.0 s";
     ticking = setInterval(() => $("clock").textContent = ((Date.now() - started) / 1000).toFixed(1) + " s", 100);
-    $("watch").textContent = "Stop and save";
+    $("watch").textContent = L("Stop and save", "থামিয়ে সেভ করুন");
     return;
   }
   clearInterval(ticking);
   const seconds = Math.max(1, Math.round((Date.now() - started) / 1000));
-  started = 0; $("watch").textContent = "Start stopwatch";
+  started = 0; $("watch").textContent = L("Start stopwatch", "স্টপওয়াচ শুরু করুন");
   await api("POST", "/api/timings", {lineId:LINE_ID, operationId:+$("op").value, operatorId:+$("worker").value, seconds});
   await load();
-  $("msg").textContent = "Saved " + seconds + " s.";
+  $("msg").textContent = L("Saved " + seconds + " s.", seconds + " সেকেন্ড সেভ হয়েছে।");
 });
 
 $("planBtn").onclick = run(async () => {
@@ -195,29 +205,54 @@ $("planBtn").onclick = run(async () => {
   await api("PUT", "/api/lines/" + LINE_ID + "/attendance", {present});
   const plan = await api("POST", "/api/lines/" + LINE_ID + "/plan");
   const out = $("plan");
-  out.replaceChildren(el("h3", plan.warnings.length ? "No complete plan" : "Estimated " + plan.capacity + " pieces per hour"));
+  out.replaceChildren(el("h3", plan.warnings.length ? L("No complete plan", "সম্পূর্ণ পরিকল্পনা করা যায়নি") : L("Estimated " + plan.capacity + " pieces per hour", "আনুমানিক ঘণ্টায় " + plan.capacity + " পিস")));
   plan.warnings.forEach(w => out.append(el("p", w)));
   plan.assignments.forEach(a => {
-    const name = line.operations.find(o => o.id === a.operationId).name;
+    const name = N(line.operations.find(o => o.id === a.operationId).name);
     const codes = a.operatorIds.map(id => line.operators.find(p => p.id === id).code).join(", ");
-    out.append(el("p", name + ": " + (codes || "nobody") + (a.operationId === plan.bottleneckId ? " (limits output)" : "")));
+    out.append(el("p", name + ": " + (codes || L("nobody", "কেউ নেই")) + (a.operationId === plan.bottleneckId ? L(" (limits output)", " (উৎপাদন আটকাচ্ছে)") : "")));
   });
   if (plan.warnings.length) return;
-  [["Accept plan","accepted"],["Reject plan","rejected"]].forEach(([text,status]) => {
+  [[L("Accept plan","পরিকল্পনা গ্রহণ করুন"),"accepted"],[L("Reject plan","পরিকল্পনা বাতিল করুন"),"rejected"]].forEach(([text,status]) => {
     const b = el("button", text);
     b.onclick = run(async () => {
       await api("PATCH", "/api/plans/" + plan.planId, {status});
-      $("msg").textContent = "Plan " + status + ".";
+      $("msg").textContent = status === "accepted" ? L("Plan accepted.", "পরিকল্পনা গৃহীত হয়েছে।") : L("Plan rejected.", "পরিকল্পনা বাতিল হয়েছে।");
     });
     out.append(b);
   });
 });
 
 $("logout").onclick = () => location.reload();
-if (USE_MOCK){
-  $("mode").textContent = "Demo mode: the server and all data are simulated.";
-  $("hint").textContent = "Demo logins: supervisor@demo.test or timer@demo.test, password demo123";
+function applyLanguage(){
+  document.documentElement.lang = bn ? "bn" : "en";
+  $("lang").textContent = bn ? "English" : "বাংলা";
+  document.querySelectorAll("[data-bn]").forEach(e => {
+    e.dataset.en ||= e.textContent;
+    e.textContent = bn ? e.dataset.bn : e.dataset.en;
+  });
+  if (started) $("watch").textContent = L("Stop and save", "থামিয়ে সেভ করুন");
+  $("email").placeholder = L("Email", "ইমেইল");
+  $("password").placeholder = L("Password", "পাসওয়ার্ড");
+  if (USE_MOCK){
+    $("mode").textContent = L("Demo mode: the server and all data are simulated.", "ডেমো মোড: সার্ভার ও সব তথ্য সিমুলেটেড।");
+    $("hint").textContent = L("Demo logins: supervisor@demo.test or timer@demo.test, password demo123", "ডেমো লগইন: supervisor@demo.test বা timer@demo.test, পাসওয়ার্ড demo123");
+  }
 }
+
+$("lang").onclick = run(async () => {
+  bn = !bn;
+  applyLanguage();
+  if ($("app").hidden) return;
+  // Keep the current choices while redrawing
+  const chosen = [$("op").value, $("worker").value];
+  const boxes = [...$("people").querySelectorAll("input")].map(b => b.checked);
+  await load();
+  [$("op").value, $("worker").value] = chosen;
+  $("people").querySelectorAll("input").forEach((b,i) => b.checked = boxes[i]);
+  $("plan").replaceChildren();
+});
+applyLanguage();
 </script>
 </body>
 </html>
