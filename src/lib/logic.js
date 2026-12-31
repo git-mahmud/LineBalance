@@ -108,21 +108,24 @@ export function suggest(line) {
 
 // Check a plan that the supervisor edited
 export function valid(line, stations) {
+  if (!Array.isArray(stations) || !stations.length) return false;
   const seen = new Set();
-  return stations.every(
-    (s) =>
-      s.operators.length &&
-      s.operators.length <=
-        Math.min(
-          ...s.ops.map(
-            (id) => line.operations.find((o) => o.id === id).machines
-          )
-        ) &&
+  return stations.every((s) => {
+    if (!Array.isArray(s.ops) || !s.ops.length || !Array.isArray(s.operators)) {
+      return false;
+    }
+    const ops = s.ops.map((id) => line.operations.find((o) => o.id === id));
+    if (ops.some((o) => !o)) return false;
+    const limit = Math.min(...ops.map((o) => o.machines));
+    return (
+      s.operators.length > 0 &&
+      s.operators.length <= limit &&
       s.operators.every((pid) => {
         const p = line.operators.find((op) => op.id === pid);
         if (!p || !p.present || seen.has(pid)) return false;
         seen.add(pid);
         return s.ops.every((id) => p.skills.includes(id));
       })
-  );
+    );
+  });
 }

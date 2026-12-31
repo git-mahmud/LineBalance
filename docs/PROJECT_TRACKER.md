@@ -26,13 +26,13 @@
 |---|---|---|---|
 | Fresh GitHub Repo & Progressive Commits | `[x]` Active | `https://github.com/git-mahmud/LineBalance` | Must freeze all commits by **31 Dec 2026, 6:00 PM BST** |
 | Core Balancing Logic (`logic.js`) | `[x]` Verified | 4/4 `node --test` passing | Keep pure JS/TS module (`60 -> 80` pieces/hr, `77.8%` balance) |
-| Next.js Full-Stack Migration | `[ ]` Planned | `src/app/` + `src/app/api/` | Replace `server.js` Express server for Vercel serverless |
-| Supabase Cloud DB + RLS Security | `[ ]` Planned | Supabase project + `supabase/schema.sql` | Normalized tables, seeded synthetic demo data |
-| Frontend Adaptation + EN/BN Parity | `[ ]` Planned | React components / ported client views | Preserve stopwatch, bar chart, attendance, plan edit/accept/reject |
-| Working `/docs` Route (Live Site) | `[ ]` Planned | `https://<vercel-app>/docs` | Overview, setup, 3 demo logins, libraries, AI disclosure, limitations |
-| Demo Logins (All 3 Roles) | `[ ]` Planned | `admin@demo.test`, `supervisor@demo.test`, `timer@demo.test` (`demo123`) | Listed on login form, `/docs`, `README.md`, and portal form |
-| Vercel Free Live HTTPS Deployment | `[ ]` Pending | `https://<project>.vercel.app` | Must work in incognito / signed-out browser |
-| Automated Tests & Security Check | `[ ]` Pending | `npm test` + lint + build check | No secrets committed; `.env.local` gitignored |
+| Next.js Full-Stack Migration | `[x]` Done | `src/app/` + `src/app/api/` | Merged via PR #10 (`f71fdc1`) |
+| Supabase Cloud DB + RLS Security | `[x]` Done | Supabase project + `supabase/schema.sql` | Verified live (`storage: supabase`, `dbReachable: true`) |
+| Frontend Adaptation + EN/BN Parity | `[x]` Done | `src/components/LineBalanceClient.jsx` | Preserved UI, stopwatch, chart, attendance, plan edit/accept/reject |
+| Working `/docs` Route (Live Site) | `[x]` Done | `src/app/docs/page.jsx` | Overview, setup, 3 demo logins, libraries, AI disclosure, limitations |
+| Demo Logins (All 3 Roles) | `[x]` Verified | `admin@demo.test`, `supervisor@demo.test`, `timer@demo.test` (`demo123`) | Verified live against Supabase Cloud |
+| Vercel Free Live HTTPS Deployment | `[~]` Deployed (needs latest push) | `https://<project>.vercel.app` | User deployed; push latest `/api/health` + `/api/demo/reset` & test incognito |
+| Automated Tests & Security Check | `[x]` Verified | `npm test` (`6/6`) + `npm run build` | No secrets committed; `.env.*` gitignored |
 | Demo Video (<= 3:00 min, Public) | `[ ]` Pending | YouTube or Google Drive URL | Label all data as made-up/simulated |
 | Official Portal Submission | `[ ]` Pending | `https://csspark.ieeecsseu.org/` | Team Leader submits once with exact final commit ID |
 
@@ -45,8 +45,8 @@
 ### Phase 0 — Baseline Audit & Cloud Provisioning
 - [x] **P0.1** Audit existing repository (`server.js`, `logic.js`, `seed.js`, `app.test.js`, `public/index.html`, `public/docs.html`, `README.md`)
 - [x] **P0.2** Verify baseline tests pass (`npm test` -> 4/4 passed)
-- [ ] **P0.3** Create free **Supabase Cloud** project and record `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (keep strictly out of git)
-- [ ] **P0.4** Create/link free **Vercel** project to `git-mahmud/LineBalance` GitHub repository and verify empty/preview deployment pipeline
+- [x] **P0.3** Create free **Supabase Cloud** project and record `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (keep strictly out of git)
+- [x] **P0.4** Create/link free **Vercel** project to `git-mahmud/LineBalance` GitHub repository and verify empty/preview deployment pipeline
 
 ### Phase 1 — Supabase Cloud Database & Security Setup
 - [x] **P1.1** Write `supabase/schema.sql` with normalized tables:
@@ -62,7 +62,7 @@
   - Public `anon` key has **no direct write/read access** to sensitive user credentials (`password_hash`) or unauthenticated tables.
   - All mutations go through Next.js server-side Route Handlers using `SUPABASE_SERVICE_ROLE_KEY` (or verified Supabase Auth JWT claims) with explicit role checks.
 - [x] **P1.4** Write `supabase/seed.sql` (and/or idempotent `/api/health` or `npm run seed` script) inserting the synthetic "Demo shirt line (made-up data)" and the 3 demo users (`admin@demo.test`, `supervisor@demo.test`, `timer@demo.test`).
-- [ ] **P1.5** Verify worked example baseline data in Supabase: `Collar (30s)`, `Sleeve (45s)`, `Side seam (60s)`, `Cuff (40s)`, `Hem (35s)` with 3 samples each, `OP-01`..`OP-06` skills, `hours=8`, `target=600`.
+- [x] **P1.5** Verify worked example baseline data in Supabase: `Collar (30s)`, `Sleeve (45s)`, `Side seam (60s)`, `Cuff (40s)`, `Hem (35s)` with 3 samples each, `OP-01`..`OP-06` skills, `hours=8`, `target=600`.
 
 ### Phase 2 — Next.js Backend & Stateless Auth Migration
 - [x] **P2.1** Initialize Next.js (App Router, JS or TypeScript, ESLint) alongside/replacing Express `server.js`
@@ -83,7 +83,7 @@
   - `POST /api/lines/[id]/plan`
   - `PATCH /api/plans/[id]`
   - `GET /api/health` (optional DB connectivity check for verification)
-- [ ] **P2.6** Add a "Reset Demo Data" endpoint or safeguard (optional/admin-only) so shared demo tests remain repeatable if judges edit data
+- [x] **P2.6** Add a "Reset Demo Data" endpoint (`POST /api/demo/reset`, admin-only) and Admin UI button so shared demo tests remain repeatable if judges edit data
 
 ### Phase 3 — Frontend Adaptation & `/docs` Page
 - [x] **P3.1** Preserve visual design tokens (`#0F2A1D`, `#375534`, `#6B9071`, `#AEC3B0`, `#E3EED4`, `#eef2ea`), Donezo-inspired layout, and SVG/PNG logo
@@ -108,8 +108,8 @@
   - Zero or negative timing (`0`, `-5`) rejected with HTTP `400`
   - Wrong role (`timer` calling `POST /api/lines`, or `supervisor` calling `/setup`) rejected with HTTP `403`
   - Unauthenticated API call rejected with HTTP `401`
-- [x] **P4.2** Run `npm run build` and `npm run lint` locally with zero errors
-- [ ] **P4.3** Security & Compliance Audit:
+- [x] **P4.2** Run `npm test` (`6/6`) and `npm run build` locally with zero errors (note: ESLint script is optional/not configured)
+- [x] **P4.3** Security & Compliance Audit:
   - Verify `git status` and `git diff` contain zero secrets, `.env*` files, or service role keys
   - Verify Supabase RLS is enabled on all tables
   - Verify all demo data is synthetic/made-up (`OP-01`..`OP-06`, no real factory/NID/phone numbers)
@@ -201,7 +201,20 @@
 
 ---
 
-## 8. Team Ownership & Commit Cadence
+## 8. Team Ownership & Tier 2 Roadmap
+
+### Tier 1 Real-Workflow Completion Log
+- [x] **T1.1** Guard `valid()` against deleted operation IDs (`src/lib/logic.js`)
+- [x] **T1.2** Persist and load active accepted plan + decision history (`GET /api/lines/[id]/plans`, `#history`, Station vs Operation chart toggle)
+- [x] **T1.3** Timing audit & undo + manual entry (`GET /api/timings`, `DELETE /api/timings/[id]`)
+- [x] **T1.4** Admin completeness: editable operator codes, primary skill (`★`) reordering, line rename/delete (`PATCH/DELETE /api/lines/[id]`), and User Accounts UI (`DELETE /api/users/[id]`)
+- [x] **T1.5** Single-skilled operation risk badge & supervisor stale-plan attendance notice
+
+### Tier 2 Future Roadmap (Post-Round 1)
+- [ ] Offline stopwatch queue (`localStorage`/IndexedDB) with background sync
+- [ ] Style templates reused across repeat orders
+- [ ] Hourly actual vs. target output log
+- [ ] Shift handoff CSV/print export
 
 | Role / Member | Primary Migration Ownership |
 |---|---|

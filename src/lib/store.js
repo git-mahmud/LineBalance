@@ -32,6 +32,155 @@ export function resetMemoryStore() {
   memState = createSeedState();
 }
 
+export async function checkHealth() {
+  const storage = getStorageMode();
+  if (storage === "memory") {
+    return { ok: true, storage, dbReachable: true };
+  }
+  try {
+    const db = getSupabase();
+    const res = await db.from("lines").select("id").limit(1);
+    if (res.error) {
+      console.error("[Supabase health error]", res.error);
+      return { ok: false, storage, dbReachable: false };
+    }
+    return { ok: true, storage, dbReachable: true };
+  } catch (err) {
+    console.error("[Supabase health exception]", err);
+    return { ok: false, storage, dbReachable: false };
+  }
+}
+
+export async function resetDemoLine() {
+  const seed = createSeedState().lines[0];
+  if (getStorageMode() === "memory") {
+    const state = getMem();
+    const idx = state.lines.findIndex((l) => l.id === 1);
+    if (idx >= 0) {
+      state.lines[idx] = structuredClone(seed);
+    } else {
+      state.lines.unshift(structuredClone(seed));
+    }
+    state.plans = state.plans.filter((p) => p.lineId !== 1);
+    state.timings = state.timings.filter((t) => t.lineId !== 1);
+    return { id: 1 };
+  }
+
+  const db = getSupabase();
+  check(
+    await db.from("lines").upsert(
+      {
+        id: 1,
+        name: seed.name,
+        hours: seed.hours,
+        target: seed.target,
+        rating: seed.rating,
+        allowance: seed.allowance,
+      },
+      { onConflict: "id" }
+    ),
+    "resetDemoLine:upsertLine"
+  );
+
+  check(
+    await db.from("plans").delete().eq("line_id", 1),
+    "resetDemoLine:deletePlans"
+  );
+  check(
+    await db.from("timings").delete().eq("line_id", 1),
+    "resetDemoLine:deleteTimings"
+  );
+  check(
+    await db.from("operators").delete().eq("line_id", 1),
+    "resetDemoLine:deleteOperators"
+  );
+  check(
+    await db.from("operations").delete().eq("line_id", 1),
+    "resetDemoLine:deleteOperations"
+  );
+
+  const insertedOps = check(
+    await db
+      .from("operations")
+      .insert(
+        seed.operations.map((o, seqOrder) => ({
+          line_id: 1,
+          seq_order: seqOrder,
+          name: o.name,
+          machine: o.machine,
+          machines: o.machines,
+        }))
+      )
+      .select("id, seq_order")
+      .order("seq_order", { ascending: true }),
+    "resetDemoLine:insertOps"
+  );
+
+  const insertedOperators = check(
+    await db
+      .from("operators")
+      .insert(
+        seed.operators.map((p) => ({
+          line_id: 1,
+          code: p.code,
+          present: p.present,
+        }))
+      )
+      .select("id, code")
+      .order("id", { ascending: true }),
+    "resetDemoLine:insertOperators"
+  );
+
+  const opIdByIdx = new Map(insertedOps.map((o, idx) => [idx + 1, o.id]));
+  const operatorIdByCode = new Map(
+    insertedOperators.map((p) => [p.code, p.id])
+  );
+
+  const skillRows = [];
+  for (const p of seed.operators) {
+    const realOpId = operatorIdByCode.get(p.code);
+    p.skills.forEach((seedOpId, skillOrder) => {
+      const realOperationId = opIdByIdx.get(seedOpId);
+      if (realOpId && realOperationId) {
+        skillRows.push({
+          operator_id: realOpId,
+          operation_id: realOperationId,
+          skill_order: skillOrder,
+        });
+      }
+    });
+  }
+  if (skillRows.length) {
+    check(
+      await db.from("operator_skills").insert(skillRows),
+      "resetDemoLine:insertSkills"
+    );
+  }
+
+  const timingRows = [];
+  seed.operations.forEach((o, idx) => {
+    const realOperationId = opIdByIdx.get(idx + 1);
+    const firstOperatorId = insertedOperators[idx]?.id || null;
+    for (const s of o.samples) {
+      timingRows.push({
+        line_id: 1,
+        operation_id: realOperationId,
+        operator_id: firstOperatorId,
+        seconds: s,
+        recorded_by: "reset",
+      });
+    }
+  });
+  if (timingRows.length) {
+    check(
+      await db.from("timings").insert(timingRows),
+      "resetDemoLine:insertTimings"
+    );
+  }
+
+  return { id: 1 };
+}
+
 function check(res, context) {
   if (res.error) {
     console.error(`[Supabase error: ${context}]`, res.error);
@@ -97,6 +246,42 @@ export async function createUser({ name, email, passwordHash, role }) {
     .from("app_users")
     .insert({ name, email: normalized, password_hash: passwordHash, role });
   check(res, "createUser");
+  return { ok: true };
+}
+
+export async function deleteUser(userId, requesterEmail) {
+  const id = Number(userId);
+  if (!Number.isInteger(id) || id <= 0) return { notFound: true };
+  if (getStorageMode() === "memory") {
+    const state = getMem();
+    const idx = state.users.findIndex((u) => u.id === id);
+    if (idx < 0) return { notFound: true };
+    if (
+      state.users[idx].email.toLowerCase() ===
+      String(requesterEmail || "").toLowerCase()
+    ) {
+      return { selfDelete: true };
+    }
+    state.users.splice(idx, 1);
+    return { ok: true };
+  }
+  const db = getSupabase();
+  const row = check(
+    await db
+      .from("app_users")
+      .select("id, email")
+      .eq("id", id)
+      .maybeSingle(),
+    "deleteUser:lookup"
+  );
+  if (!row) return { notFound: true };
+  if (row.email.toLowerCase() === String(requesterEmail || "").toLowerCase()) {
+    return { selfDelete: true };
+  }
+  check(
+    await db.from("app_users").delete().eq("id", id),
+    "deleteUser:delete"
+  );
   return { ok: true };
 }
 
@@ -211,6 +396,53 @@ export async function createLine({ name }) {
     "createLine"
   );
   return { id: row.id };
+}
+
+export async function renameLine(lineId, name) {
+  const id = Number(lineId);
+  if (getStorageMode() === "memory") {
+    const line = getMem().lines.find((l) => l.id === id);
+    if (!line) return false;
+    line.name = name;
+    return true;
+  }
+  const db = getSupabase();
+  const row = check(
+    await db
+      .from("lines")
+      .update({ name })
+      .eq("id", id)
+      .select("id")
+      .maybeSingle(),
+    "renameLine"
+  );
+  return Boolean(row);
+}
+
+export async function deleteLine(lineId) {
+  const id = Number(lineId);
+  if (getStorageMode() === "memory") {
+    const state = getMem();
+    if (state.lines.length <= 1) return { lastLine: true };
+    const idx = state.lines.findIndex((l) => l.id === id);
+    if (idx < 0) return { notFound: true };
+    state.lines.splice(idx, 1);
+    state.plans = state.plans.filter((p) => p.lineId !== id);
+    state.timings = state.timings.filter((t) => t.lineId !== id);
+    return { ok: true };
+  }
+  const db = getSupabase();
+  const all = check(
+    await db.from("lines").select("id"),
+    "deleteLine:count"
+  );
+  if (!all.some((l) => l.id === id)) return { notFound: true };
+  if (all.length <= 1) return { lastLine: true };
+  check(
+    await db.from("lines").delete().eq("id", id),
+    "deleteLine:delete"
+  );
+  return { ok: true };
 }
 
 export async function updateLineSetup(
@@ -430,28 +662,105 @@ export async function addTiming({
     const state = getMem();
     const line = state.lines.find((l) => l.id === Number(lineId));
     const op = line?.operations.find((o) => o.id === Number(operationId));
-    if (!op) return false;
+    if (!op) return null;
     op.samples.push(seconds);
-    state.timings.push({
+    const id =
+      state.timings.reduce((max, t) => Math.max(max, t.id || 0), 0) + 1;
+    const entry = {
+      id,
       lineId: line.id,
-      operationId,
-      operatorId,
+      operationId: Number(operationId),
+      operatorId: Number(operatorId),
       seconds,
-      date: new Date().toISOString(),
-    });
-    return true;
+      recordedBy: recordedBy || "timer",
+      recordedAt: new Date().toISOString(),
+    };
+    state.timings.push(entry);
+    return entry;
   }
 
   const db = getSupabase();
-  check(
-    await db.from("timings").insert({
-      line_id: Number(lineId),
-      operation_id: Number(operationId),
-      operator_id: Number(operatorId),
-      seconds,
-      recorded_by: recordedBy || "timer",
-    }),
+  const row = check(
+    await db
+      .from("timings")
+      .insert({
+        line_id: Number(lineId),
+        operation_id: Number(operationId),
+        operator_id: Number(operatorId),
+        seconds,
+        recorded_by: recordedBy || "timer",
+      })
+      .select("id, line_id, operation_id, operator_id, seconds, recorded_by, recorded_at")
+      .single(),
     "addTiming"
+  );
+  return {
+    id: row.id,
+    lineId: row.line_id,
+    operationId: row.operation_id,
+    operatorId: row.operator_id,
+    seconds: Number(row.seconds),
+    recordedBy: row.recorded_by,
+    recordedAt: row.recorded_at,
+  };
+}
+
+export async function listTimings(lineId, limit = 20) {
+  const id = Number(lineId);
+  if (!Number.isInteger(id) || id <= 0) return [];
+  if (getStorageMode() === "memory") {
+    return getMem()
+      .timings.filter((t) => t.lineId === id)
+      .slice(-limit)
+      .reverse()
+      .map((t) => ({ ...t }));
+  }
+  const db = getSupabase();
+  const rows = check(
+    await db
+      .from("timings")
+      .select("id, line_id, operation_id, operator_id, seconds, recorded_by, recorded_at")
+      .eq("line_id", id)
+      .order("id", { ascending: false })
+      .limit(limit),
+    "listTimings"
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    lineId: r.line_id,
+    operationId: r.operation_id,
+    operatorId: r.operator_id,
+    seconds: Number(r.seconds),
+    recordedBy: r.recorded_by,
+    recordedAt: r.recorded_at,
+  }));
+}
+
+export async function deleteTiming(timingId) {
+  const id = Number(timingId);
+  if (!Number.isInteger(id) || id <= 0) return false;
+  if (getStorageMode() === "memory") {
+    const state = getMem();
+    const idx = state.timings.findIndex((t) => t.id === id);
+    if (idx < 0) return false;
+    const [removed] = state.timings.splice(idx, 1);
+    const line = state.lines.find((l) => l.id === removed.lineId);
+    const op = line?.operations.find((o) => o.id === removed.operationId);
+    if (op) {
+      const sampleIdx = op.samples.lastIndexOf(removed.seconds);
+      if (sampleIdx >= 0) op.samples.splice(sampleIdx, 1);
+    }
+    return true;
+  }
+  const db = getSupabase();
+  const existing = check(
+    await db.from("timings").select("id").eq("id", id).maybeSingle(),
+    "deleteTiming:lookup"
+  );
+  if (!existing) return false;
+  check(
+    await db.from("timings").delete().eq("id", id),
+    "deleteTiming:delete"
   );
   return true;
 }
@@ -509,6 +818,9 @@ export async function createPlan({
       target,
       takt,
       status: "suggested",
+      decidedBy: null,
+      decidedAt: null,
+      createdAt: new Date().toISOString(),
     };
     state.plans.push(plan);
     return structuredClone(plan);
@@ -532,7 +844,7 @@ export async function createPlan({
         takt,
         status: "suggested",
       })
-      .select("id")
+      .select("id, created_at")
       .single(),
     "createPlan:insert"
   );
@@ -546,7 +858,47 @@ export async function createPlan({
     target,
     takt,
     status: "suggested",
+    decidedBy: null,
+    decidedAt: null,
+    createdAt: row.created_at,
   };
+}
+
+export async function listPlans(lineId, limit = 10) {
+  const id = Number(lineId);
+  if (!Number.isInteger(id) || id <= 0) return [];
+  if (getStorageMode() === "memory") {
+    return getMem()
+      .plans.filter((p) => p.lineId === id)
+      .slice(-limit)
+      .reverse()
+      .map((p) => structuredClone(p));
+  }
+
+  const db = getSupabase();
+  const rows = check(
+    await db
+      .from("plans")
+      .select("*")
+      .eq("line_id", id)
+      .order("id", { ascending: false })
+      .limit(limit),
+    "listPlans"
+  );
+  return rows.map((row) => ({
+    planId: row.id,
+    lineId: row.line_id,
+    stations: row.stations,
+    missing: row.missing,
+    before: row.before_metrics,
+    after: row.after_metrics,
+    target: Number(row.target),
+    takt: Number(row.takt),
+    status: row.status,
+    decidedBy: row.decided_by,
+    decidedAt: row.decided_at,
+    createdAt: row.created_at,
+  }));
 }
 
 export async function getPlan(planId) {

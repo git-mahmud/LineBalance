@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server.js";
-import { getStorageMode } from "../../../lib/store.js";
+import { checkHealth } from "../../../lib/store.js";
 
 export async function GET() {
-  return NextResponse.json({
-    ok: true,
-    storage: getStorageMode(),
-  });
+  const health = await checkHealth();
+  return NextResponse.json(health, { status: health.ok ? 200 : 503 });
 }

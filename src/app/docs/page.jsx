@@ -199,10 +199,6 @@ export default function DocsPage() {
             modelled in the first version.
           </li>
           <li>Estimated capacity can differ from real output.</li>
-          <li>
-            Users can be managed through the API (<code>/api/users</code>) only;
-            there is no user-management screen.
-          </li>
           <li>No login rate limiting is implemented in this version.</li>
           <li>The app has not been field-tested in a real garment factory.</li>
         </ul>
