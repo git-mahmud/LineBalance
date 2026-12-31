@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LineBalance docs</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:720px;margin:auto;padding:20px;background:#eef2ea;color:#0F2A1D}a{color:#375534}h2{margin-top:28px}</style>
+<p><a href="/">← Back to app</a></p>
+<h1>LineBalance</h1><p>Finds the slowest sewing operation and suggests a new assignment when operators are absent. Team StarkSolutions, SEU CS Spark 2026. Domain A, SDG 8, target 8.2.</p>
+<h2>Demo logins</h2><p>Password for all: <b>demo123</b></p><ul><li>admin@demo.test: line setup</li><li>supervisor@demo.test: attendance, target, plan</li><li>timer@demo.test: stopwatch</li></ul>
+<h2>Calculations</h2><ul><li>Observed time = average of timings</li><li>Standard time = observed × rating × (1 + allowance)</li><li>Takt time = working time ÷ target pieces</li><li>Capacity per hour = 3600 ÷ longest station time</li><li>Balance rate = total standard time ÷ (operators × longest station time) × 100</li><li>"Before" = each present operator stays on their main (first) skill. It shows 0 if a step has nobody.</li></ul>
+<h2>Suggestion rules</h2><ol><li>Only present operators.</li><li>Steps with the fewest skilled people are filled first.</li><li>A neighbouring step with the same machine type can be combined.</li><li>Spare operators help the bottleneck if skilled and a machine is free.</li><li>If no valid plan exists, the missing step is named.</li></ol><p>This finds a workable plan, not always the best one. No AI runs inside the app.</p>
+<h2>Libraries and data</h2><p>Node.js, Express, node-postgres (pg). Plain HTML, CSS and JavaScript. All sample data is made up.</p>
+<h2>AI use</h2><p>Claude helped draft the specification and write the app's code, design and tests.</p>
+<h2>Limitations</h2><ul><li>Results depend on correct timings and skill records.</li><li>Fatigue, breakdowns, rework and material delays are not modelled.</li><li>Real output can differ from the estimate.</li><li>No screen for managing users (API only). Data is stored as one JSON record.</li><li>Login sessions end when the server restarts. No login rate limit.</li></ul>
+</html>
