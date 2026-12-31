@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server.js";
 import { fail, requireAuth } from "../../../lib/auth.js";
 import { num, readJson, withApiHandler } from "../../../lib/apiHelpers.js";
-import { addTiming, getLine } from "../../../lib/store.js";
+import { addTiming, getLine, listTimings } from "../../../lib/store.js";
+
+export const GET = withApiHandler(async (req) => {
+  requireAuth(req, "timer", "admin");
+  const url = new URL(req.url);
+  const lineId = url.searchParams.get("lineId") || "1";
+  const line = (await getLine(lineId)) || fail(404, "Line not found.");
+  const timings = await listTimings(line.id, 20);
+  return NextResponse.json({ timings });
+});
 
 export const POST = withApiHandler(async (req) => {
   const user = requireAuth(req, "timer");
@@ -21,12 +30,12 @@ export const POST = withApiHandler(async (req) => {
     "Time must be above 0 and at most 3600 seconds."
   );
 
-  await addTiming({
+  const created = await addTiming({
     lineId: line.id,
     operationId: op.id,
     operatorId: operator.id,
     seconds,
     recordedBy: user.email,
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, timing: created });
 });

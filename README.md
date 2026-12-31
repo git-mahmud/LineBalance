@@ -22,11 +22,11 @@ Line-balancing software already exists. LineBalance aims to be simpler: phone-ba
 ## Features
 
 - Role-based login with stateless signed tokens (`HMAC-SHA256`) checked on Next.js API Route Handlers
-- Line setup: operations, machine types, operators and ordered skills persisted in Supabase Cloud PostgreSQL
-- Phone stopwatch for cycle times (the app asks for at least 3 per operation)
-- Station time chart with the bottleneck highlighted
+- Line setup: create/rename/delete lines, operations, machine types, editable operator codes, primary-skill markers, and user account management
+- Phone stopwatch and manual entry for cycle times with recent timing log & undo
+- Station time chart toggling between raw operation times (with single-skilled risk warnings) and effective post-replan station times
 - Attendance, daily target and takt time
-- Suggested assignment with reasons, and estimated output before and after
+- Suggested assignment with reasons, estimated output before and after, and persisted plan decision history
 - Supervisor can accept, edit or reject a suggestion
 - Bangla and English toggle, works on mobile phones
 
@@ -168,7 +168,6 @@ No external AI APIs, datasets or UI kits are used. The colour palette (posted by
 - Results depend on accurate timings and skill records.
 - Fatigue, machine breakdowns, rework and material delays are not modelled.
 - Estimated capacity can differ from real output.
-- Users can be managed through the API (`/api/users`) only; there is no screen for it.
 - No login rate limiting is implemented in this version.
 - The app has not been tested in a real factory.
 
