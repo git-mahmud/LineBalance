@@ -10,6 +10,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans Bengali",sans-serif}
 main{max-width:760px;margin:auto;padding:16px}
 section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:16px}
+input[type=number]{width:6em}
 input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:8px 12px;margin:4px 4px 4px 0;max-width:100%}
 button{border-color:var(--thread);cursor:pointer}
 .station{border-top:2px dashed var(--line);padding:8px 0}
@@ -39,6 +40,15 @@ button,select,input[type=email],input[type=password]{min-height:44px}
 
 <div id="app" hidden>
   <section><h2 id="lineName"></h2><div id="stations"></div></section>
+  <section id="admin" hidden>
+    <h2 data-bn="লাইন সেটআপ (অ্যাডমিন)">Line setup (admin)</h2>
+    <h3 data-bn="কাজের সময় (সেকেন্ড)">Task times (seconds)</h3>
+    <div id="times"></div>
+    <h3 data-bn="অপারেটর ও দক্ষতা">Operators and skills</h3>
+    <div id="team"></div>
+    <button id="addBtn" data-bn="অপারেটর যোগ করুন">Add operator</button>
+    <button id="saveBtn" data-bn="পরিবর্তন সেভ করুন">Save changes</button>
+  </section>
   <section id="timer" hidden>
     <h2 data-bn="সময় রেকর্ড করুন">Record a timing</h2>
     <select id="op" aria-label="Operation"></select>
@@ -63,7 +73,8 @@ const API_BASE = ""; // e.g. "https://your-api.example.com"
 const LINE_ID = 1;
 
 /* JSON the backend must return
-   POST  /api/login {email,password}            -> {token, role: "supervisor"|"timer"}
+   POST  /api/login {email,password}            -> {token, role: "admin"|"supervisor"|"timer"}
+   PUT   /api/lines/:id/setup {operations:[{id,seconds}], operators:[{id,code,present,skills}]} -> {ok:true}
    GET   /api/lines/:id                         -> {name, operations:[{id,name,seconds}], operators:[{id,code,present,skills:[operationId]}]}
    POST  /api/timings {lineId,operationId,operatorId,seconds} -> {ok:true}
    PUT   /api/lines/:id/attendance {present:[operatorId]}     -> {ok:true}
@@ -113,7 +124,7 @@ function makePlan(){
 
 async function mock(method, path, body){
   if (path === "/api/login"){
-    const role = {"supervisor@demo.test":"supervisor","timer@demo.test":"timer"}[body.email];
+    const role = {"admin@demo.test":"admin","supervisor@demo.test":"supervisor","timer@demo.test":"timer"}[body.email];
     if (!role || body.password !== "demo123") throw new Error(L("Wrong email or password.", "ইমেইল বা পাসওয়ার্ড ভুল।"));
     return {token:"demo", role};
   }
@@ -121,6 +132,14 @@ async function mock(method, path, body){
     const o = db.operations.find(o => o.id === body.operationId);
     o.samples.push(body.seconds);
     o.seconds = Math.round(o.samples.reduce((a,b) => a+b) / o.samples.length);
+    return {ok:true};
+  }
+  if (path.endsWith("/setup")){
+    body.operations.forEach(n => {
+      const o = db.operations.find(o => o.id === n.id);
+      if (o.seconds !== n.seconds){ o.seconds = n.seconds; o.samples = [n.seconds]; }
+    });
+    db.operators = structuredClone(body.operators);
     return {ok:true};
   }
   if (path.endsWith("/attendance")){
@@ -147,12 +166,55 @@ async function api(method, path, body){
 }
 
 // ---------- Screen ----------
+let draft;
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), {textContent:text || "", className:cls || ""});
 const run = fn => async () => {
   $("msg").textContent = "";
   try { await fn(); } catch (e) { $("msg").textContent = e.message; }
 };
+
+function renderAdmin(){
+  $("times").replaceChildren(...draft.operations.map(o => {
+    const label = el("label", N(o.name) + " "), input = el("input");
+    Object.assign(input, {type:"number", min:1, max:3600, value:o.seconds});
+    input.oninput = () => o.seconds = Number(input.value);
+    label.style.display = "block";
+    label.append(input);
+    return label;
+  }));
+  $("team").replaceChildren(...draft.operators.map(p => {
+    const row = el("div", "", "station");
+    row.append(el("strong", p.code + " "));
+    draft.operations.forEach(o => {
+      const label = el("label"), box = el("input");
+      Object.assign(box, {type:"checkbox", checked:p.skills.includes(o.id)});
+      box.onchange = () => p.skills = box.checked ? [...p.skills, o.id] : p.skills.filter(id => id !== o.id);
+      label.append(box, N(o.name) + " ");
+      label.style.cssText = "display:inline-block;padding:8px 8px 8px 0";
+      row.append(label);
+    });
+    const remove = el("button", L("Remove ", "বাদ দিন: ") + p.code);
+    remove.onclick = () => { draft.operators = draft.operators.filter(x => x !== p); renderAdmin(); };
+    row.append(remove);
+    return row;
+  }));
+}
+
+$("addBtn").onclick = () => {
+  const id = Math.max(0, ...draft.operators.map(p => p.id)) + 1;
+  draft.operators.push({id, code:"OP-" + String(id).padStart(2,"0"), present:true, skills:[]});
+  renderAdmin();
+};
+
+$("saveBtn").onclick = run(async () => {
+  if (draft.operations.some(o => !(o.seconds >= 1 && o.seconds <= 3600)))
+    throw new Error(L("Each time must be from 1 to 3600 seconds.", "প্রতিটি সময় ১ থেকে ৩৬০০ সেকেন্ডের মধ্যে হতে হবে।"));
+  await api("PUT", "/api/lines/" + LINE_ID + "/setup", draft);
+  await load();
+  draft = structuredClone(line); renderAdmin();
+  $("msg").textContent = L("Changes saved.", "পরিবর্তন সেভ হয়েছে।");
+});
 
 async function load(){
   line = await api("GET", "/api/lines/" + LINE_ID);
@@ -181,6 +243,8 @@ $("loginBtn").onclick = run(async () => {
   $("login").hidden = true; $("app").hidden = false;
   $("timer").hidden = role !== "timer";
   $("supervisor").hidden = role !== "supervisor";
+  $("admin").hidden = role !== "admin";
+  if (role === "admin"){ draft = structuredClone(line); renderAdmin(); }
 });
 
 let started = 0, ticking;
@@ -223,7 +287,13 @@ $("planBtn").onclick = run(async () => {
   });
 });
 
-$("logout").onclick = () => location.reload();
+$("logout").onclick = () => {
+  token = role = ""; started = 0; clearInterval(ticking);
+  $("clock").textContent = "0.0 s";
+  $("watch").textContent = L("Start stopwatch", "স্টপওয়াচ শুরু করুন");
+  $("plan").replaceChildren(); $("msg").textContent = ""; $("password").value = "";
+  $("app").hidden = true; $("login").hidden = false;
+};
 function applyLanguage(){
   document.documentElement.lang = bn ? "bn" : "en";
   $("lang").textContent = bn ? "English" : "বাংলা";
@@ -236,7 +306,7 @@ function applyLanguage(){
   $("password").placeholder = L("Password", "পাসওয়ার্ড");
   if (USE_MOCK){
     $("mode").textContent = L("Demo mode: the server and all data are simulated.", "ডেমো মোড: সার্ভার ও সব তথ্য সিমুলেটেড।");
-    $("hint").textContent = L("Demo logins: supervisor@demo.test or timer@demo.test, password demo123", "ডেমো লগইন: supervisor@demo.test বা timer@demo.test, পাসওয়ার্ড demo123");
+    $("hint").textContent = L("Demo logins: admin@demo.test, supervisor@demo.test or timer@demo.test, password demo123", "ডেমো লগইন: admin@demo.test, supervisor@demo.test বা timer@demo.test, পাসওয়ার্ড demo123");
   }
 }
 
@@ -251,6 +321,7 @@ $("lang").onclick = run(async () => {
   [$("op").value, $("worker").value] = chosen;
   $("people").querySelectorAll("input").forEach((b,i) => b.checked = boxes[i]);
   $("plan").replaceChildren();
+  if (role === "admin") renderAdmin();
 });
 applyLanguage();
 </script>
