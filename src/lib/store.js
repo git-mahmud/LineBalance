@@ -122,44 +122,20 @@ export async function getLine(lineId) {
   }
 
   const db = getSupabase();
-  const lineRow = check(
-    await db.from("lines").select("*").eq("id", id).maybeSingle(),
-    "getLine:line"
-  );
+  // Run the queries together to save database round trips
+  const [lineRes, opsRes, operatorsRes, timingsRes] = await Promise.all([
+    db.from("lines").select("*").eq("id", id).maybeSingle(),
+    db.from("operations").select("id, seq_order, name, machine, machines").eq("line_id", id)
+      .order("seq_order", { ascending: true }).order("id", { ascending: true }),
+    db.from("operators").select("id, code, present").eq("line_id", id).order("id", { ascending: true }),
+    db.from("timings").select("operation_id, seconds").eq("line_id", id).order("id", { ascending: true }),
+  ]);
+  const lineRow = check(lineRes, "getLine:line");
   if (!lineRow) return null;
-
-  const ops = check(
-    await db
-      .from("operations")
-      .select("id, seq_order, name, machine, machines")
-      .eq("line_id", id)
-      .order("seq_order", { ascending: true })
-      .order("id", { ascending: true }),
-    "getLine:operations"
-  );
-
-  const operators = check(
-    await db
-      .from("operators")
-      .select("id, code, present")
-      .eq("line_id", id)
-      .order("id", { ascending: true }),
-    "getLine:operators"
-  );
-
-  const opIds = ops.map((o) => o.id);
+  const ops = check(opsRes, "getLine:operations");
+  const operators = check(operatorsRes, "getLine:operators");
+  const timings = check(timingsRes, "getLine:timings");
   const operatorIds = operators.map((p) => p.id);
-
-  const timings = opIds.length
-    ? check(
-        await db
-          .from("timings")
-          .select("operation_id, seconds")
-          .eq("line_id", id)
-          .order("id", { ascending: true }),
-        "getLine:timings"
-      )
-    : [];
 
   const skills = operatorIds.length
     ? check(
