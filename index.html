@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LineBalance</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17233b;--thread:#2849a8;--slow:#c2410c;--line:#c9d1dc}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101827;--card:#192338;--ink:#e8edf6;--thread:#8ba6ff;--slow:#ff9a62;--line:#35425d}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans Bengali",sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:16px}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:8px 12px;margin:4px 4px 4px 0;max-width:100%}
+button{border-color:var(--thread);cursor:pointer}
+.station{border-top:2px dashed var(--line);padding:8px 0}
+.bar{height:12px;background:var(--thread)}
+.slow .bar{background:var(--slow)}
+.slow strong{color:var(--slow)}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>LineBalance</h1>
+<p id="mode"></p>
+<p id="msg" role="status"></p>
+
+<section id="login">
+  <h2>Log in</h2>
+  <input id="email" type="email" placeholder="Email" aria-label="Email">
+  <input id="password" type="password" placeholder="Password" aria-label="Password">
+  <button id="loginBtn">Log in</button>
+  <p id="hint"></p>
+</section>
+
+<div id="app" hidden>
+  <section><h2 id="lineName"></h2><div id="stations"></div></section>
+  <section id="timer" hidden>
+    <h2>Record a timing</h2>
+    <select id="op" aria-label="Operation"></select>
+    <select id="worker" aria-label="Operator"></select>
+    <button id="watch">Start stopwatch</button>
+  </section>
+  <section id="supervisor" hidden>
+    <h2>Who is present?</h2>
+    <div id="people"></div>
+    <button id="planBtn">Suggest a plan</button>
+    <div id="plan"></div>
+  </section>
+  <button id="logout">Log out</button>
+</div>
+</main>
+
+<script>
+// Set USE_MOCK to false when the backend is ready.
+const USE_MOCK = true;
+const API_BASE = ""; // e.g. "https://your-api.example.com"
+const LINE_ID = 1;
+
+/* JSON the backend must return
+   POST  /api/login {email,password}            -> {token, role: "supervisor"|"timer"}
+   GET   /api/lines/:id                         -> {name, operations:[{id,name,seconds}], operators:[{id,code,present,skills:[operationId]}]}
+   POST  /api/timings {lineId,operationId,operatorId,seconds} -> {ok:true}
+   PUT   /api/lines/:id/attendance {present:[operatorId]}     -> {ok:true}
+   POST  /api/lines/:id/plan                    -> {planId, capacity, bottleneckId, assignments:[{operationId,operatorIds}], warnings:[text]}
+   PATCH /api/plans/:id {status}                -> {ok:true}
+   Errors: any non-2xx status with {message}
+*/
+
+// ---------- Simulated backend with made-up data ----------
+const db = {
+  name: "Demo shirt line (made-up data)",
+  operations: [["Collar",30],["Sleeve",45],["Side seam",60],["Cuff",40],["Hem",35]]
+    .map(([name,seconds],i) => ({id:i+1, name, seconds, samples:[seconds]})),
+  operators: [[1],[2],[3],[4],[5],[2,3]]
+    .map((skills,i) => ({id:i+1, code:"OP-0"+(i+1), present:true, skills}))
+};
+
+function makePlan(){
+  const present = db.operators.filter(p => p.present), used = new Set(), warnings = [];
+  const can = id => present.filter(p => p.skills.includes(id));
+  const rows = db.operations.map(o => ({operationId:o.id, operatorIds:[]}));
+  const time = r => db.operations[r.operationId-1].seconds / r.operatorIds.length;
+  // Give the hardest-to-staff operations an operator first
+  [...rows].sort((a,b) => can(a.operationId).length - can(b.operationId).length).forEach(r => {
+    const free = can(r.operationId).filter(p => !used.has(p.id))
+      .sort((a,b) => a.skills.length - b.skills.length)[0];
+    if (free){ r.operatorIds.push(free.id); used.add(free.id); }
+    else warnings.push("No free skilled operator for " + db.operations[r.operationId-1].name);
+  });
+  // Spare operators help the slowest operation they know
+  present.filter(p => !used.has(p.id)).forEach(p => {
+    const r = rows.filter(r => p.skills.includes(r.operationId) && r.operatorIds.length)
+      .sort((a,b) => time(b) - time(a))[0];
+    if (r) r.operatorIds.push(p.id);
+  });
+  const slow = warnings.length ? null : [...rows].sort((a,b) => time(b) - time(a))[0];
+  return {planId:1, assignments:rows, warnings,
+    bottleneckId: slow ? slow.operationId : null,
+    capacity: slow ? Math.floor(3600 / time(slow)) : 0};
+}
+
+async function mock(method, path, body){
+  if (path === "/api/login"){
+    const role = {"supervisor@demo.test":"supervisor","timer@demo.test":"timer"}[body.email];
+    if (!role || body.password !== "demo123") throw new Error("Wrong email or password.");
+    return {token:"demo", role};
+  }
+  if (path === "/api/timings"){
+    const o = db.operations.find(o => o.id === body.operationId);
+    o.samples.push(body.seconds);
+    o.seconds = Math.round(o.samples.reduce((a,b) => a+b) / o.samples.length);
+    return {ok:true};
+  }
+  if (path.endsWith("/attendance")){
+    db.operators.forEach(p => p.present = body.present.includes(p.id));
+    return {ok:true};
+  }
+  if (path.endsWith("/plan")) return makePlan();
+  if (method === "PATCH") return {ok:true};
+  return structuredClone(db);
+}
+
+// ---------- REST client ----------
+let token = "", role = "", line;
+async function api(method, path, body){
+  if (USE_MOCK) return mock(method, path, body);
+  const res = await fetch(API_BASE + path, {
+    method,
+    headers: {"Content-Type":"application/json", ...(token && {Authorization:"Bearer " + token})},
+    body: body && JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || "Request failed (" + res.status + ").");
+  return data;
+}
+
+// ---------- Screen ----------
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => Object.assign(document.createElement(tag), {textContent:text || "", className:cls || ""});
+const run = fn => async () => {
+  $("msg").textContent = "";
+  try { await fn(); } catch (e) { $("msg").textContent = e.message; }
+};
+
+async function load(){
+  line = await api("GET", "/api/lines/" + LINE_ID);
+  $("lineName").textContent = line.name;
+  const max = Math.max(...line.operations.map(o => o.seconds));
+  $("stations").replaceChildren(...line.operations.map(o => {
+    const d = el("div", "", "station" + (o.seconds === max ? " slow" : ""));
+    const bar = el("div", "", "bar");
+    bar.style.width = (o.seconds / max * 100) + "%";
+    d.append(el("strong", o.name + ": " + o.seconds + " s" + (o.seconds === max ? " (slowest task)" : "")), bar);
+    return d;
+  }));
+  $("op").replaceChildren(...line.operations.map(o => new Option(o.name, o.id)));
+  $("worker").replaceChildren(...line.operators.map(p => new Option(p.code, p.id)));
+  $("people").replaceChildren(...line.operators.map(p => {
+    const label = el("label"), box = el("input");
+    Object.assign(box, {type:"checkbox", value:p.id, checked:p.present});
+    label.append(box, p.code + " ");
+    return label;
+  }));
+}
+
+$("loginBtn").onclick = run(async () => {
+  ({token, role} = await api("POST", "/api/login", {email:$("email").value.trim(), password:$("password").value}));
+  await load();
+  $("login").hidden = true; $("app").hidden = false;
+  $("timer").hidden = role !== "timer";
+  $("supervisor").hidden = role !== "supervisor";
+});
+
+let started = 0;
+$("watch").onclick = run(async () => {
+  if (!started){ started = Date.now(); $("watch").textContent = "Stop and save"; return; }
+  const seconds = Math.max(1, Math.round((Date.now() - started) / 1000));
+  started = 0; $("watch").textContent = "Start stopwatch";
+  await api("POST", "/api/timings", {lineId:LINE_ID, operationId:+$("op").value, operatorId:+$("worker").value, seconds});
+  await load();
+  $("msg").textContent = "Saved " + seconds + " s.";
+});
+
+$("planBtn").onclick = run(async () => {
+  const present = [...$("people").querySelectorAll(":checked")].map(b => +b.value);
+  await api("PUT", "/api/lines/" + LINE_ID + "/attendance", {present});
+  const plan = await api("POST", "/api/lines/" + LINE_ID + "/plan");
+  const out = $("plan");
+  out.replaceChildren(el("h3", plan.warnings.length ? "No complete plan" : "Estimated " + plan.capacity + " pieces per hour"));
+  plan.warnings.forEach(w => out.append(el("p", w)));
+  plan.assignments.forEach(a => {
+    const name = line.operations.find(o => o.id === a.operationId).name;
+    const codes = a.operatorIds.map(id => line.operators.find(p => p.id === id).code).join(", ");
+    out.append(el("p", name + ": " + (codes || "nobody") + (a.operationId === plan.bottleneckId ? " (limits output)" : "")));
+  });
+  if (plan.warnings.length) return;
+  [["Accept plan","accepted"],["Reject plan","rejected"]].forEach(([text,status]) => {
+    const b = el("button", text);
+    b.onclick = run(async () => {
+      await api("PATCH", "/api/plans/" + plan.planId, {status});
+      $("msg").textContent = "Plan " + status + ".";
+    });
+    out.append(b);
+  });
+});
+
+$("logout").onclick = () => location.reload();
+if (USE_MOCK){
+  $("mode").textContent = "Demo mode: the server and all data are simulated.";
+  $("hint").textContent = "Demo logins: supervisor@demo.test or timer@demo.test, password demo123";
+}
+</script>
+</body>
+</html>
