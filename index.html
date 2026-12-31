@@ -39,6 +39,7 @@ button{border-color:var(--thread);cursor:pointer}
     <h2>Record a timing</h2>
     <select id="op" aria-label="Operation"></select>
     <select id="worker" aria-label="Operator"></select>
+    <p id="clock" style="font-size:3rem;margin:8px 0;font-variant-numeric:tabular-nums">0.0 s</p>
     <button id="watch">Start stopwatch</button>
   </section>
   <section id="supervisor" hidden>
@@ -172,9 +173,16 @@ $("loginBtn").onclick = run(async () => {
   $("supervisor").hidden = role !== "supervisor";
 });
 
-let started = 0;
+let started = 0, ticking;
 $("watch").onclick = run(async () => {
-  if (!started){ started = Date.now(); $("watch").textContent = "Stop and save"; return; }
+  if (!started){
+    started = Date.now();
+    $("clock").textContent = "0.0 s";
+    ticking = setInterval(() => $("clock").textContent = ((Date.now() - started) / 1000).toFixed(1) + " s", 100);
+    $("watch").textContent = "Stop and save";
+    return;
+  }
+  clearInterval(ticking);
   const seconds = Math.max(1, Math.round((Date.now() - started) / 1000));
   started = 0; $("watch").textContent = "Start stopwatch";
   await api("POST", "/api/timings", {lineId:LINE_ID, operationId:+$("op").value, operatorId:+$("worker").value, seconds});
