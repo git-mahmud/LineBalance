@@ -95,7 +95,19 @@ export default function LineBalanceClient() {
       activeRole,
       { preserveSelection = false } = {}
     ) => {
-      const list = await api("GET", "/api/lines", undefined, activeToken);
+      // Ask for the list, chosen line, and plans at the same time
+      const [list, early, earlyPlans] = await Promise.all([
+        api("GET", "/api/lines", undefined, activeToken),
+        api("GET", `/api/lines/${targetLineId}`, undefined, activeToken).catch(
+          () => null
+        ),
+        api(
+          "GET",
+          `/api/lines/${targetLineId}/plans`,
+          undefined,
+          activeToken
+        ).catch(() => null),
+      ]);
       setProducts(list);
       const chosenId = list.some((p) => p.id === Number(targetLineId))
         ? Number(targetLineId)
@@ -103,12 +115,18 @@ export default function LineBalanceClient() {
       setLineId(chosenId);
 
       const [loadedLine, plansPayload] = await Promise.all([
-        api("GET", `/api/lines/${chosenId}`, undefined, activeToken),
-        api("GET", `/api/lines/${chosenId}/plans`, undefined, activeToken).catch(
-          () => ({ activePlan: null, plans: [] })
-        ),
+        early && early.id === chosenId
+          ? early
+          : api("GET", `/api/lines/${chosenId}`, undefined, activeToken),
+        early && early.id === chosenId && earlyPlans
+          ? earlyPlans
+          : api(
+              "GET",
+              `/api/lines/${chosenId}/plans`,
+              undefined,
+              activeToken
+            ).catch(() => ({ activePlan: null, plans: [] })),
       ]);
-
       setLine(loadedLine);
       setRenameText(loadedLine.name);
       setTarget(loadedLine.target);
