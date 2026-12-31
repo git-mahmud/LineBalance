@@ -73,7 +73,11 @@ export default function LineBalanceClient() {
 
   const loadLineData = useCallback(
     async (targetLineId, activeToken, activeRole, { preserveSelection = false } = {}) => {
-      const list = await api("GET", "/api/lines", undefined, activeToken);
+      // Ask for the list and the chosen line at the same time
+      const [list, early] = await Promise.all([
+        api("GET", "/api/lines", undefined, activeToken),
+        api("GET", `/api/lines/${targetLineId}`, undefined, activeToken).catch(() => null),
+      ]);
       setProducts(list);
       const chosenId =
         list.some((p) => p.id === Number(targetLineId))
@@ -81,12 +85,10 @@ export default function LineBalanceClient() {
           : list[0]?.id || 1;
       setLineId(chosenId);
 
-      const loadedLine = await api(
-        "GET",
-        `/api/lines/${chosenId}`,
-        undefined,
-        activeToken
-      );
+      const loadedLine =
+        early && early.id === chosenId
+          ? early
+          : await api("GET", `/api/lines/${chosenId}`, undefined, activeToken);
       setLine(loadedLine);
       setTarget(loadedLine.target);
       setPresentIds(
