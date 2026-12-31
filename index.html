@@ -5,28 +5,71 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LineBalance</title>
 <style>
-:root{--bg:#eef1f4;--card:#fff;--ink:#17233b;--thread:#2849a8;--slow:#c2410c;--line:#c9d1dc}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101827;--card:#192338;--ink:#e8edf6;--thread:#8ba6ff;--slow:#ff9a62;--line:#35425d}}
+:root{color-scheme:light;--bg:#f4f6f8;--card:#fff;--ink:#17233b;--main:#24346b;--slow:#c2410c;--good:#15803d;--line:#d5dce5}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans Bengali",sans-serif}
-main{max-width:760px;margin:auto;padding:16px}
-section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:16px}
+header{background:var(--main);color:#fff;padding:12px max(16px,calc((100% - 728px)/2));display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:1.4rem}
+main{max-width:760px;box-sizing:border-box;margin:auto;padding:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+h2{margin-top:0;color:var(--main);font-size:1.2rem}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid #9aa6b8;border-radius:6px;padding:8px 14px;margin:4px 4px 4px 0;max-width:100%}
+button{cursor:pointer}
+#loginBtn,#planBtn,#watch,#saveBtn{background:var(--main);border-color:var(--main);color:#fff}
+#lang{color:var(--main)}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 input[type=number]{width:6em}
-input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:8px 12px;margin:4px 4px 4px 0;max-width:100%}
-button{border-color:var(--thread);cursor:pointer}
-.station{border-top:2px dashed var(--line);padding:8px 0}
-.bar{height:12px;background:var(--thread)}
+input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--main)}
+button,select,input:not([type=checkbox]){min-height:44px}
+#people label{display:inline-block;padding:10px 12px 10px 0}
+#summary strong{display:block;font-size:2rem;line-height:1.2;color:var(--slow)}
+#plan h3{font-size:1.8rem;color:var(--good)}
+#plan h3.bad{color:var(--slow)}
+#clock{color:var(--main);font-weight:700}
+.station{border-top:1px solid var(--line);padding:10px 0}
+.bar{height:14px;border-radius:4px;background:var(--main)}
 .slow .bar{background:var(--slow)}
 .slow strong{color:var(--slow)}
-[hidden]{display:none}
-button,select,input[type=email],input[type=password]{min-height:44px}
-#people label{display:inline-block;padding:10px 12px 10px 0}
-@media(max-width:480px){button,select,input[type=email],input[type=password]{width:100%;box-sizing:border-box;margin-right:0}}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+header{background:var(--card);color:var(--main);border-bottom:1px solid var(--line);padding:10px 24px;position:sticky;top:0;z-index:2}
+main{max-width:1180px;padding:20px}
+section{border:0;border-radius:20px;padding:20px;box-shadow:0 4px 18px #17233b0d}
+button{border-radius:999px;transition:transform .2s,box-shadow .2s,background .2s}
+button:hover{transform:translateY(-2px);box-shadow:0 6px 16px #24346b33}
+button:active{transform:scale(.97)}
+input,select{border-radius:12px}
+#login{max-width:400px;margin:48px auto}
+#login input,#login button{width:100%;box-sizing:border-box}
+#app{display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px;align-items:start;animation:in .5s ease}
+nav{position:sticky;top:90px;grid-row:span 6;background:var(--card);border-radius:20px;padding:14px;display:grid;gap:6px}
+nav a{padding:10px 14px;border-radius:12px;color:var(--ink);text-decoration:none;transition:background .2s,padding .2s}
+nav a:hover{background:#e8ecf8;padding-left:20px}
+#app>section,#summary{grid-column:2;margin:0;scroll-margin-top:90px}
+#summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;background:none;box-shadow:none;padding:0}
+.stat{background:var(--card);border-radius:20px;padding:18px;box-shadow:0 4px 18px #17233b0d;transition:transform .25s}
+.stat:hover{transform:translateY(-4px)}
+.stat:first-child{background:linear-gradient(135deg,#3b52a8,#1b2754);color:#fff}
+#summary .stat strong{color:inherit;font-size:1.8rem;margin-top:8px}
+#stations{display:flex;gap:10px;align-items:stretch}
+#stations .station{flex:1;min-width:0;border:0;display:flex;flex-direction:column;align-items:center;text-align:center;font-size:.85rem;overflow-wrap:anywhere}
+.track{height:180px;width:100%;max-width:64px;display:flex;align-items:flex-end;background:#edf0f7;border-radius:999px;overflow:hidden}
+#stations .bar{width:100%;border-radius:999px;animation:grow .8s cubic-bezier(.2,.8,.2,1);transform-origin:bottom}
+#timer{background:linear-gradient(135deg,#24346b,#111a3a);color:#fff;text-align:center}
+#timer h2,#timer #clock{color:#fff}
+#timer select{color:var(--ink)}
+#timer #watch{background:#fff;color:var(--main)}
+#plan>*{animation:in .4s ease}
+.person{border-top:1px solid var(--line);padding:10px 0}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+@media(max-width:700px){#app{grid-template-columns:minmax(0,1fr)}nav{position:static;grid-row:auto;grid-auto-flow:column}#app>section,#summary{grid-column:1}#summary{grid-template-columns:1fr 1fr}main{padding:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:480px){header{padding:12px 16px}main button,select,input[type=email],input[type=password]{width:100%;box-sizing:border-box;margin-right:0}}
 </style>
 </head>
 <body>
+<header><h1>LineBalance</h1><button id="lang">বাংলা</button></header>
 <main>
-<h1>LineBalance</h1>
-<button id="lang">বাংলা</button>
 <p id="mode"></p>
 <p id="msg" role="status"></p>
 
@@ -39,11 +82,23 @@ button,select,input[type=email],input[type=password]{min-height:44px}
 </section>
 
 <div id="app" hidden>
-  <section><h2 id="lineName"></h2><div id="stations"></div></section>
+  <nav>
+    <a href="#summary" data-bn="সারসংক্ষেপ">Overview</a>
+    <a href="#chart" data-bn="কাজের সময়">Task times</a>
+    <button id="logout" data-bn="লগ আউট">Log out</button>
+  </nav>
+  <section id="summary"></section>
+  <section id="picker">
+    <label><span data-bn="পণ্য">Product</span> <select id="product"></select></label>
+  </section>
+  <section id="chart"><h2 id="lineName"></h2><div id="stations"></div></section>
   <section id="admin" hidden>
     <h2 data-bn="লাইন সেটআপ (অ্যাডমিন)">Line setup (admin)</h2>
-    <h3 data-bn="কাজের সময় (সেকেন্ড)">Task times (seconds)</h3>
+    <input id="newProduct" placeholder="e.g. Pants" aria-label="New product name">
+    <button id="productBtn" data-bn="পণ্য যোগ করুন">Add product</button>
+    <h3 data-bn="কাজ ও সময় (সেকেন্ড)">Tasks and times (seconds)</h3>
     <div id="times"></div>
+    <button id="taskBtn" data-bn="কাজ যোগ করুন">Add task</button>
     <h3 data-bn="অপারেটর ও দক্ষতা">Operators and skills</h3>
     <div id="team"></div>
     <button id="addBtn" data-bn="অপারেটর যোগ করুন">Add operator</button>
@@ -62,7 +117,6 @@ button,select,input[type=email],input[type=password]{min-height:44px}
     <button id="planBtn" data-bn="পরিকল্পনা দেখান">Suggest a plan</button>
     <div id="plan"></div>
   </section>
-  <button id="logout" data-bn="লগ আউট">Log out</button>
 </div>
 </main>
 
@@ -70,11 +124,13 @@ button,select,input[type=email],input[type=password]{min-height:44px}
 // Set USE_MOCK to false when the backend is ready.
 const USE_MOCK = true;
 const API_BASE = ""; // e.g. "https://your-api.example.com"
-const LINE_ID = 1;
+let lineId = 1;
 
 /* JSON the backend must return
    POST  /api/login {email,password}            -> {token, role: "admin"|"supervisor"|"timer"}
-   PUT   /api/lines/:id/setup {operations:[{id,seconds}], operators:[{id,code,present,skills}]} -> {ok:true}
+   GET   /api/lines                             -> [{id,name}]
+   POST  /api/lines {name}                      -> {id}
+   PUT   /api/lines/:id/setup {operations:[{id,name,seconds}] (new ones included), operators:[{id,code,present,skills}]} -> {ok:true}
    GET   /api/lines/:id                         -> {name, operations:[{id,name,seconds}], operators:[{id,code,present,skills:[operationId]}]}
    POST  /api/timings {lineId,operationId,operatorId,seconds} -> {ok:true}
    PUT   /api/lines/:id/attendance {present:[operatorId]}     -> {ok:true}
@@ -90,7 +146,8 @@ const names = {"Collar":"কলার","Sleeve":"হাতা","Side seam":"প�
 const N = text => bn ? names[text] || text : text;
 
 // ---------- Simulated backend with made-up data ----------
-const db = {
+let db = {
+  id: 1,
   name: "Demo shirt line (made-up data)",
   operations: [["Collar",30],["Sleeve",45],["Side seam",60],["Cuff",40],["Hem",35]]
     .map(([name,seconds],i) => ({id:i+1, name, seconds, samples:[seconds]})),
@@ -102,13 +159,13 @@ function makePlan(){
   const present = db.operators.filter(p => p.present), used = new Set(), warnings = [];
   const can = id => present.filter(p => p.skills.includes(id));
   const rows = db.operations.map(o => ({operationId:o.id, operatorIds:[]}));
-  const time = r => db.operations[r.operationId-1].seconds / r.operatorIds.length;
+  const time = r => db.operations.find(o => o.id === r.operationId).seconds / r.operatorIds.length;
   // Give the hardest-to-staff operations an operator first
   [...rows].sort((a,b) => can(a.operationId).length - can(b.operationId).length).forEach(r => {
     const free = can(r.operationId).filter(p => !used.has(p.id))
       .sort((a,b) => a.skills.length - b.skills.length)[0];
     if (free){ r.operatorIds.push(free.id); used.add(free.id); }
-    else warnings.push(L("No free skilled operator for ", "এই কাজের জন্য কোনো দক্ষ অপারেটর খালি নেই: ") + N(db.operations[r.operationId-1].name));
+    else warnings.push(L("No free skilled operator for ", "এই কাজের জন্য কোনো দক্ষ অপারেটর খালি নেই: ") + N(db.operations.find(o => o.id === r.operationId).name));
   });
   // Spare operators help the slowest operation they know
   present.filter(p => !used.has(p.id)).forEach(p => {
@@ -116,13 +173,22 @@ function makePlan(){
       .sort((a,b) => time(b) - time(a))[0];
     if (r) r.operatorIds.push(p.id);
   });
-  const slow = warnings.length ? null : [...rows].sort((a,b) => time(b) - time(a))[0];
+  const slow = warnings.length || !rows.length ? null : [...rows].sort((a,b) => time(b) - time(a))[0];
   return {planId:1, assignments:rows, warnings,
     bottleneckId: slow ? slow.operationId : null,
     capacity: slow ? Math.floor(3600 / time(slow)) : 0};
 }
 
+const lines = [db];
+
 async function mock(method, path, body){
+  if (path === "/api/lines"){
+    if (method === "GET") return lines.map(({id,name}) => ({id,name}));
+    lines.push({id:lines.length+1, name:body.name, operations:[], operators:[]});
+    return {id:lines.length};
+  }
+  const found = path.match(/^\/api\/lines\/(\d+)/);
+  if (found) db = lines[found[1]-1];
   if (path === "/api/login"){
     const role = {"admin@demo.test":"admin","supervisor@demo.test":"supervisor","timer@demo.test":"timer"}[body.email];
     if (!role || body.password !== "demo123") throw new Error(L("Wrong email or password.", "ইমেইল বা পাসওয়ার্ড ভুল।"));
@@ -135,9 +201,9 @@ async function mock(method, path, body){
     return {ok:true};
   }
   if (path.endsWith("/setup")){
-    body.operations.forEach(n => {
-      const o = db.operations.find(o => o.id === n.id);
-      if (o.seconds !== n.seconds){ o.seconds = n.seconds; o.samples = [n.seconds]; }
+    db.operations = body.operations.map(n => {
+      const old = db.operations.find(o => o.id === n.id);
+      return {...n, samples: old && old.seconds === n.seconds ? old.samples : [n.seconds]};
     });
     db.operators = structuredClone(body.operators);
     return {ok:true};
@@ -176,15 +242,21 @@ const run = fn => async () => {
 
 function renderAdmin(){
   $("times").replaceChildren(...draft.operations.map(o => {
-    const label = el("label", N(o.name) + " "), input = el("input");
-    Object.assign(input, {type:"number", min:1, max:3600, value:o.seconds});
-    input.oninput = () => o.seconds = Number(input.value);
-    label.style.display = "block";
-    label.append(input);
-    return label;
+    const row = el("div", "", "person"), name = el("input"), time = el("input"), remove = el("button", L("Remove", "বাদ দিন"));
+    Object.assign(name, {value:o.name, placeholder:L("Task name", "কাজের নাম"), ariaLabel:"Task name"});
+    name.oninput = () => o.name = name.value;
+    Object.assign(time, {type:"number", min:1, max:3600, value:o.seconds, ariaLabel:"Seconds"});
+    time.oninput = () => o.seconds = Number(time.value);
+    remove.onclick = () => {
+      draft.operations = draft.operations.filter(x => x !== o);
+      draft.operators.forEach(p => p.skills = p.skills.filter(id => id !== o.id));
+      renderAdmin();
+    };
+    row.append(name, time, remove);
+    return row;
   }));
   $("team").replaceChildren(...draft.operators.map(p => {
-    const row = el("div", "", "station");
+    const row = el("div", "", "person");
     row.append(el("strong", p.code + " "));
     draft.operations.forEach(o => {
       const label = el("label"), box = el("input");
@@ -201,6 +273,35 @@ function renderAdmin(){
   }));
 }
 
+$("taskBtn").onclick = () => {
+  const id = Math.max(0, ...draft.operations.map(o => o.id)) + 1;
+  draft.operations.push({id, name:"", seconds:30});
+  renderAdmin();
+};
+
+$("productBtn").onclick = run(async () => {
+  const name = $("newProduct").value.trim();
+  if (!name) throw new Error(L("Enter a product name.", "পণ্যের নাম লিখুন।"));
+  lineId = (await api("POST", "/api/lines", {name})).id;
+  $("newProduct").value = "";
+  await showProduct();
+  $("msg").textContent = L("Product created. Add tasks and operators, then save.", "পণ্য তৈরি হয়েছে। কাজ ও অপারেটর যোগ করে সেভ করুন।");
+});
+
+async function showProduct(){
+  await load();
+  $("plan").replaceChildren();
+  if (role === "admin"){ draft = structuredClone(line); renderAdmin(); }
+}
+
+$("product").onchange = run(async () => {
+  lineId = Number($("product").value);
+  started = 0; clearInterval(ticking);
+  $("clock").textContent = "0.0 s";
+  $("watch").textContent = L("Start stopwatch", "স্টপওয়াচ শুরু করুন");
+  await showProduct();
+});
+
 $("addBtn").onclick = () => {
   const id = Math.max(0, ...draft.operators.map(p => p.id)) + 1;
   draft.operators.push({id, code:"OP-" + String(id).padStart(2,"0"), present:true, skills:[]});
@@ -208,23 +309,41 @@ $("addBtn").onclick = () => {
 };
 
 $("saveBtn").onclick = run(async () => {
+  if (draft.operations.some(o => !o.name.trim()))
+    throw new Error(L("Every task needs a name.", "প্রতিটি কাজের নাম দিন।"));
   if (draft.operations.some(o => !(o.seconds >= 1 && o.seconds <= 3600)))
     throw new Error(L("Each time must be from 1 to 3600 seconds.", "প্রতিটি সময় ১ থেকে ৩৬০০ সেকেন্ডের মধ্যে হতে হবে।"));
-  await api("PUT", "/api/lines/" + LINE_ID + "/setup", draft);
+  await api("PUT", "/api/lines/" + lineId + "/setup", draft);
   await load();
   draft = structuredClone(line); renderAdmin();
   $("msg").textContent = L("Changes saved.", "পরিবর্তন সেভ হয়েছে।");
 });
 
 async function load(){
-  line = await api("GET", "/api/lines/" + LINE_ID);
+  const products = await api("GET", "/api/lines");
+  $("product").replaceChildren(...products.map(p => new Option(N(p.name), p.id)));
+  $("product").value = lineId;
+  line = await api("GET", "/api/lines/" + lineId);
   $("lineName").textContent = N(line.name);
   const max = Math.max(...line.operations.map(o => o.seconds));
+  const slowest = line.operations.find(o => o.seconds === max);
+  const card = (title, value, id) => {
+    const d = el("div", "", "stat"), v = el("strong", value);
+    if (id) v.id = id;
+    d.append(el("span", title), v);
+    return d;
+  };
+  $("summary").replaceChildren(
+    card(L("Slowest task", "সবচেয়ে ধীর কাজ"), slowest ? N(slowest.name) : "–"),
+    card(L("Its time", "এর সময়"), slowest ? max + L(" s", " সেকেন্ড") : "–"),
+    card(L("Operators present", "উপস্থিত অপারেটর"), line.operators.filter(p => p.present).length + " / " + line.operators.length),
+    card(L("Pieces per hour", "ঘণ্টায় পিস"), "–", "output"));
   $("stations").replaceChildren(...line.operations.map(o => {
     const d = el("div", "", "station" + (o.seconds === max ? " slow" : ""));
-    const bar = el("div", "", "bar");
-    bar.style.width = (o.seconds / max * 100) + "%";
-    d.append(el("strong", N(o.name) + ": " + o.seconds + L(" s", " সেকেন্ড") + (o.seconds === max ? L(" (slowest task)", " (সবচেয়ে ধীর কাজ)") : "")), bar);
+    const track = el("div", "", "track"), bar = el("div", "", "bar");
+    bar.style.height = (o.seconds / max * 100) + "%";
+    track.append(bar);
+    d.append(el("strong", o.seconds + L(" s", " সে.")), track, el("span", N(o.name)));
     return d;
   }));
   $("op").replaceChildren(...line.operations.map(o => new Option(N(o.name), o.id)));
@@ -249,6 +368,7 @@ $("loginBtn").onclick = run(async () => {
 
 let started = 0, ticking;
 $("watch").onclick = run(async () => {
+  if (!$("op").value || !$("worker").value) throw new Error(L("This product has no tasks or operators yet.", "এই পণ্যে এখনো কাজ বা অপারেটর নেই।"));
   if (!started){
     started = Date.now();
     $("clock").textContent = "0.0 s";
@@ -259,17 +379,21 @@ $("watch").onclick = run(async () => {
   clearInterval(ticking);
   const seconds = Math.max(1, Math.round((Date.now() - started) / 1000));
   started = 0; $("watch").textContent = L("Start stopwatch", "স্টপওয়াচ শুরু করুন");
-  await api("POST", "/api/timings", {lineId:LINE_ID, operationId:+$("op").value, operatorId:+$("worker").value, seconds});
+  await api("POST", "/api/timings", {lineId:lineId, operationId:+$("op").value, operatorId:+$("worker").value, seconds});
   await load();
   $("msg").textContent = L("Saved " + seconds + " s.", seconds + " সেকেন্ড সেভ হয়েছে।");
 });
 
 $("planBtn").onclick = run(async () => {
+  if (!line.operations.length) throw new Error(L("This product has no tasks yet.", "এই পণ্যে এখনো কোনো কাজ নেই।"));
   const present = [...$("people").querySelectorAll(":checked")].map(b => +b.value);
-  await api("PUT", "/api/lines/" + LINE_ID + "/attendance", {present});
-  const plan = await api("POST", "/api/lines/" + LINE_ID + "/plan");
+  await api("PUT", "/api/lines/" + lineId + "/attendance", {present});
+  const plan = await api("POST", "/api/lines/" + lineId + "/plan");
+  $("output").textContent = plan.warnings.length ? "–" : plan.capacity;
+  $("summary").children[2].querySelector("strong").textContent = present.length + " / " + line.operators.length;
   const out = $("plan");
   out.replaceChildren(el("h3", plan.warnings.length ? L("No complete plan", "সম্পূর্ণ পরিকল্পনা করা যায়নি") : L("Estimated " + plan.capacity + " pieces per hour", "আনুমানিক ঘণ্টায় " + plan.capacity + " পিস")));
+  if (plan.warnings.length) out.querySelector("h3").className = "bad";
   plan.warnings.forEach(w => out.append(el("p", w)));
   plan.assignments.forEach(a => {
     const name = N(line.operations.find(o => o.id === a.operationId).name);
